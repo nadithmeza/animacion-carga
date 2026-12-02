@@ -1,0 +1,49 @@
+name: Crear APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Abrir el proyecto
+        run: |
+          unzip -q proyecto.zip -d proyecto
+          python3 proyecto/fuente/preparar.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compilar
+        working-directory: proyecto
+        run: gradle assembleRelease -PvCode=${{ github.run_number }} --no-daemon
+
+      - name: Guardar APK
+        run: cp proyecto/app/build/outputs/apk/release/app-release.apk Nadith-Meza.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nadith-Meza-APK
+          path: Nadith-Meza.apk
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ github.run_number }}" Nadith-Meza.apk \
+            --title "Nadith Meza v${{ github.run_number }}" \
+            --notes "APK listo para instalar."
